@@ -123,9 +123,16 @@ A comment that needs a person's decision, such as on design, scope or protocol b
 - Run the first review as `/code-review <level> <PR>`: deep is `xhigh`, standard `high` and light `medium`. It runs on the session's model.
 - Run each fix-commit round in a sub-agent (the Agent tool) at effort `high`, with the `git log` range above, the checklist for the PR's kind and the declined findings in its prompt.
 
-### Gemini CLI, and agents without a review command
+### Antigravity CLI (agy)
 
-Any agent without a review command, such as Codex, Cursor or Copilot, follows the review bullets here.
+- The skill is at `.agents/skills/pr/`.
+- Run the first review in a fresh read-only subagent with `invoke_subagent` (`TypeName: "research"`, `Role: "PR Reviewer"`, `Model: "inherit"`). Pass the PR number, `gh pr diff <N>` (or the commit range), the review depth and checklist for the PR's kind, and any relevant repo rules (`CLAUDE.md` / `AGENTS.md`) in the prompt. Have it return structured findings (`file:line`, trigger input/state, what goes wrong) without editing files.
+- Run each fix-commit round in a fresh read-only subagent (`TypeName: "research"`, `Role: "Fix Commit Reviewer"`, `Model: "inherit"`) with the `git log -p --first-parent --no-merges <reviewed-head>..HEAD` range, the checklist for the PR's kind, and the declined findings in its prompt. Stop when a round finds nothing that is a bug.
+- Watch CI with `bash .agents/skills/pr/scripts/watch-ci.sh`, passing `--minutes N` if needed.
+
+### Gemini CLI, and agents without a review command or subagents
+
+Any agent without a review command or subagents, such as Codex, Cursor or Copilot, follows the review bullets here.
 
 - Gemini loads `.agents/skills/pr/SKILL.md` without any setup, and parses only the `name` and `description` frontmatter fields. Activating the skill asks for consent; a headless run (`gemini -p`) needs `--approval-mode=yolo` or a policy that allows `activate_skill` and shell commands, or it can't load the skill or run `git`.
 - There's no second reviewer. Review your own PR in one pass with the checklist for its depth, over `gh pr diff <N>`, then over each round's fix commits with the `git log` range above and the declined findings in mind. Write every finding down before fixing any of them, so the pass reads the whole diff first.
